@@ -104,27 +104,33 @@ with col1:
 
 with col2:
     st.subheader("💰 缴费类型分布")
-    # 获取缴费数据
+    # 获取缴费数据 - 合并待缴费和已逾期为未缴费
     payment_types = ['物业费', '水费', '电费']
-    payment_status = ['已缴费', '待缴费', '已逾期']
     
     payment_data = []
     for ptype in payment_types:
-        for status in payment_status:
-            count = db.query(Payment).filter(
-                Payment.payment_type == ptype,
-                Payment.status == status
-            ).count()
-            payment_data.append({
-                '缴费类型': ptype,
-                '状态': status,
-                '数量': count
-            })
+        # 统计已缴费数量
+        paid_count = db.query(Payment).filter(
+            Payment.payment_type == ptype,
+            Payment.status == '已缴费'
+        ).count()
+        
+        # 统计未缴费数量（待缴费 + 已逾期）
+        unpaid_count = db.query(Payment).filter(
+            Payment.payment_type == ptype,
+            Payment.status.in_(['待缴费', '已逾期'])
+        ).count()
+        
+        payment_data.append({
+            '缴费类型': ptype,
+            '已缴费': paid_count,
+            '未缴费': unpaid_count
+        })
     
     payment_df = pd.DataFrame(payment_data)
-    # 转换为宽格式
-    payment_pivot = payment_df.pivot(index='缴费类型', columns='状态', values='数量').fillna(0)
-    st.bar_chart(payment_pivot)
+    # 设置索引为缴费类型
+    payment_df = payment_df.set_index('缴费类型')
+    st.bar_chart(payment_df, color=['#4CAF50', '#FF5722'])
 
 st.markdown("---")
 
