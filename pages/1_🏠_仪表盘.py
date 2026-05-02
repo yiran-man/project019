@@ -104,33 +104,83 @@ with col1:
 
 with col2:
     st.subheader("💰 缴费类型分布")
-    # 获取缴费数据 - 合并待缴费和已逾期为未缴费
+    # 获取缴费数据 - 分为三种状态：已缴费、待缴费、已逾期
+    import plotly.graph_objects as go
+    
     payment_types = ['物业费', '水费', '电费']
     
-    payment_data = []
+    # 准备数据
+    paid_counts = []
+    pending_counts = []
+    overdue_counts = []
+    
     for ptype in payment_types:
         # 统计已缴费数量
         paid_count = db.query(Payment).filter(
             Payment.payment_type == ptype,
             Payment.status == '已缴费'
         ).count()
+        paid_counts.append(paid_count)
         
-        # 统计未缴费数量（待缴费 + 已逾期）
-        unpaid_count = db.query(Payment).filter(
+        # 统计待缴费数量（未逾期）
+        pending_count = db.query(Payment).filter(
             Payment.payment_type == ptype,
-            Payment.status.in_(['待缴费', '已逾期'])
+            Payment.status == '待缴费'
         ).count()
+        pending_counts.append(pending_count)
         
-        payment_data.append({
-            '缴费类型': ptype,
-            '已缴费': paid_count,
-            '未缴费': unpaid_count
-        })
+        # 统计已逾期数量
+        overdue_count = db.query(Payment).filter(
+            Payment.payment_type == ptype,
+            Payment.status == '已逾期'
+        ).count()
+        overdue_counts.append(overdue_count)
     
-    payment_df = pd.DataFrame(payment_data)
-    # 设置索引为缴费类型
-    payment_df = payment_df.set_index('缴费类型')
-    st.bar_chart(payment_df, color=['#4CAF50', '#FF5722'])
+    # 使用 Plotly 创建分组柱状图（不叠加）
+    fig = go.Figure()
+    
+    # 添加已缴费柱子（绿色）
+    fig.add_trace(go.Bar(
+        x=payment_types,
+        y=paid_counts,
+        name='已缴费',
+        marker_color='#4CAF50',
+        text=paid_counts,
+        textposition='auto'
+    ))
+    
+    # 添加待缴费柱子（橙色）
+    fig.add_trace(go.Bar(
+        x=payment_types,
+        y=pending_counts,
+        name='待缴费',
+        marker_color='#FF9800',
+        text=pending_counts,
+        textposition='auto'
+    ))
+    
+    # 添加已逾期柱子（红色）
+    fig.add_trace(go.Bar(
+        x=payment_types,
+        y=overdue_counts,
+        name='已逾期',
+        marker_color='#F44336',
+        text=overdue_counts,
+        textposition='auto'
+    ))
+    
+    # 更新布局
+    fig.update_layout(
+        barmode='group',  # 分组模式，不叠加
+        xaxis_title='缴费类型',
+        yaxis_title='数量',
+        legend_title='状态',
+        showlegend=True,
+        height=400
+    )
+    
+    # 显示图表
+    st.plotly_chart(fig, use_container_width=True)
 
 st.markdown("---")
 
